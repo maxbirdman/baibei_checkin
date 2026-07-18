@@ -30,9 +30,11 @@ SUB2API_TASK_NAME=100XLabs Check-In
 SUB2API_BASE_URL=https://sub.100xlabs.space
 SUB2API_MODE=checkin
 SUB2API_SYNC_QINGLONG_ENVS=false
+SUB2API_ACCOUNT_NAME=default
 SUB2API_AUTH_TOKEN=你的_auth_token
 SUB2API_REFRESH_TOKEN=你的_refresh_token
 SUB2API_TURNSTILE_TOKEN=
+SUB2API_ACCOUNTS_JSON=[]
 SUB2API_TIMEZONE=Asia/Shanghai
 SUB2API_LANG=zh-CN
 SUB2API_TIMEOUT_MS=15000
@@ -42,8 +44,10 @@ SUB2API_TIMEOUT_MS=15000
 
 - `SUB2API_MODE=checkin` 表示真正执行签到
 - `SUB2API_SYNC_QINGLONG_ENVS=false` 默认关闭自动回写，避免误操作环境变量
+- `SUB2API_ACCOUNT_NAME` 单账号模式下的账号名称
 - `SUB2API_TURNSTILE_TOKEN` 先留空；只有状态返回要求 Turnstile 时才需要处理
 - `SUB2API_REFRESH_TOKEN` 建议一起配上，这样 access token 过期后可以自动刷新
+- `SUB2API_ACCOUNTS_JSON` 用于多账号批量签到；配置后优先于单账号变量
 
 如果你明确需要自动回写青龙环境变量，只建议走 OpenAPI，并额外配置：
 
@@ -61,6 +65,27 @@ SUB2API_SYNC_QINGLONG_ENVS=true
 ```
 
 再打开。
+
+## 多账号示例
+
+如果你有多个账号，建议只保留 `SUB2API_ACCOUNTS_JSON`，格式如下：
+
+```json
+[
+  {
+    "name": "account1",
+    "auth_token": "第一个账号的auth_token",
+    "refresh_token": "第一个账号的refresh_token"
+  },
+  {
+    "name": "account2",
+    "auth_token": "第二个账号的auth_token",
+    "refresh_token": "第二个账号的refresh_token"
+  }
+]
+```
+
+这时脚本会按账号逐个执行，并在日志里带上账号名称。
 
 ## 任务命令
 

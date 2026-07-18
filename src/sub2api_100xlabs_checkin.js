@@ -27,6 +27,19 @@ function normalizeEnvList(payload) {
   return [];
 }
 
+function parseJsonEnv(name, fallback) {
+  const raw = process.env[name];
+  if (!raw || !raw.trim()) {
+    return fallback;
+  }
+
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`${name} is not valid JSON: ${error.message}`);
+  }
+}
+
 function createClient(authToken) {
   const client = axios.create({
     baseURL: `${BASE_URL}/api/v1`,
@@ -242,9 +255,7 @@ async function syncRefreshedTokens(refreshedMeta, logs) {
   }
 }
 
-async function runWithRefresh(work) {
-  let authToken = process.env.SUB2API_AUTH_TOKEN;
-  const refreshToken = process.env.SUB2API_REFRESH_TOKEN;
+async function runWithRefresh(authToken, refreshToken, work) {
   let client = createClient(authToken);
 
   try {
@@ -266,40 +277,59 @@ async function runWithRefresh(work) {
   }
 }
 
-async function main() {
-  if (!process.env.SUB2API_AUTH_TOKEN && !process.env.SUB2API_REFRESH_TOKEN) {
-    throw new Error("missing SUB2API_AUTH_TOKEN or SUB2API_REFRESH_TOKEN");
+function getAccounts() {
+  const accountList = parseJsonEnv("SUB2API_ACCOUNTS_JSON", []);
+  if (Array.isArray(accountList) && accountList.length > 0) {
+    return accountList.map((item, index) => ({
+      name: item.name || `account-${index + 1}`,
+      authToken: item.auth_token || item.authToken || "",
+      refreshToken: item.refresh_token || item.refreshToken || "",
+      turnstileToken: item.turnstile_token || item.turnstileToken || process.env.SUB2API_TURNSTILE_TOKEN || ""
+    }));
   }
 
-  const taskName = process.env.SUB2API_TASK_NAME || "100XLabs Check-In";
-  const turnstileToken = process.env.SUB2API_TURNSTILE_TOKEN;
+  return [
+    {
+      name: process.env.SUB2API_ACCOUNT_NAME || "default",
+      authToken: process.env.SUB2API_AUTH_TOKEN || "",
+      refreshToken: process.env.SUB2API_REFRESH_TOKEN || "",
+      turnstileToken: process.env.SUB2API_TURNSTILE_TOKEN || ""
+    }
+  ];
+}
+
+async function runAccount(taskName, account) {
+  if (!account.authToken && !account.refreshToken) {
+    throw new Error(`[${account.name}] missing auth_token or refresh_token`);
+  }
+
   const logs = [
-    `[${taskName}] start`,
+    `[${taskName}] account: ${account.name}`,
     `[${taskName}] base_url: ${BASE_URL}`,
     `[${taskName}] timezone: ${TIMEZONE}`,
     `[${taskName}] mode: ${MODE}`
   ];
 
   let refreshedMeta = null;
-  const result = await runWithRefresh(async (client, refreshMeta) => {
+  const result = await runWithRefresh(account.authToken, account.refreshToken, async (client, refreshMeta) => {
     if (refreshMeta) {
       refreshedMeta = refreshMeta;
-      logs.push(`[${taskName}] access token refreshed`);
+      logs.push(`[${taskName}] account=${account.name} access token refreshed`);
       await syncRefreshedTokens(refreshMeta, logs);
     }
 
     const status = await getStatus(client);
 
     if (!status || status.enabled === false) {
-      throw new Error("check-in is disabled for this account");
+      throw new Error(`[${account.name}] check-in is disabled for this account`);
     }
 
     logs.push(
-      `[${taskName}] status: checked_in_today=${Boolean(status.checked_in_today)}, current_streak=${Number(
-        status.current_streak || 0
-      )}, today_reward=${Number(status.today_reward || 0).toFixed(2)}, turnstile_required=${Boolean(
-        status.turnstile_required
-      )}`
+      `[${taskName}] account=${account.name} status: checked_in_today=${Boolean(
+        status.checked_in_today
+      )}, current_streak=${Number(status.current_streak || 0)}, today_reward=${Number(
+        status.today_reward || 0
+      ).toFixed(2)}, turnstile_required=${Boolean(status.turnstile_required)}`
     );
 
     if (MODE === "status") {
@@ -319,13 +349,13 @@ async function main() {
       };
     }
 
-    if (status.turnstile_required && !turnstileToken) {
+    if (status.turnstile_required && !account.turnstileToken) {
       throw new Error(
-        "check-in requires SUB2API_TURNSTILE_TOKEN, but no token was provided"
+        `[${account.name}] check-in requires SUB2API_TURNSTILE_TOKEN, but no token was provided`
       );
     }
 
-    const checkInResult = await performCheckIn(client, turnstileToken);
+    const checkInResult = await performCheckIn(client, account.turnstileToken);
     return {
       ok: true,
       alreadyDone: Boolean(checkInResult.already_checked_in),
@@ -335,24 +365,52 @@ async function main() {
   });
 
   if (result.alreadyDone) {
-    logs.push(`[${taskName}] already checked in today`);
+    logs.push(`[${taskName}] account=${account.name} already checked in today`);
   } else if (result.statusOnly) {
-    logs.push(`[${taskName}] status check only, no check-in request sent`);
+    logs.push(`[${taskName}] account=${account.name} status check only, no check-in request sent`);
   } else {
     const reward = Number(result.checkInResult && result.checkInResult.reward_amount || 0).toFixed(2);
     const streak = Number(result.checkInResult && result.checkInResult.current_streak || 0);
-    logs.push(`[${taskName}] success: reward=${reward}, streak=${streak}`);
+    logs.push(`[${taskName}] account=${account.name} success: reward=${reward}, streak=${streak}`);
   }
 
   if (refreshedMeta) {
     logs.push(
-      `[${taskName}] new access token captured${refreshedMeta.refreshToken ? ", refresh token also rotated" : ""}`
+      `[${taskName}] account=${account.name} new access token captured${refreshedMeta.refreshToken ? ", refresh token also rotated" : ""}`
     );
+  }
+
+  return logs;
+}
+
+async function main() {
+  const taskName = process.env.SUB2API_TASK_NAME || "100XLabs Check-In";
+  const accounts = getAccounts().filter((item) => item.authToken || item.refreshToken);
+
+  if (accounts.length === 0) {
+    throw new Error("missing SUB2API_AUTH_TOKEN / SUB2API_REFRESH_TOKEN or SUB2API_ACCOUNTS_JSON");
+  }
+
+  const logs = [`[${taskName}] start`, `[${taskName}] accounts: ${accounts.length}`];
+  let hasFailure = false;
+
+  for (const account of accounts) {
+    try {
+      const accountLogs = await runAccount(taskName, account);
+      logs.push(...accountLogs);
+    } catch (error) {
+      hasFailure = true;
+      logs.push(`[${taskName}] account=${account.name} failed: ${getErrorMessage(error)}`);
+    }
   }
 
   const message = logs.join("\n");
   console.log(message);
   await sendNotify(taskName, message);
+
+  if (hasFailure) {
+    process.exit(1);
+  }
 }
 
 main().catch(async (error) => {
