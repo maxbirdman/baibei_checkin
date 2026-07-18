@@ -1,0 +1,21 @@
+{
+  "name": "qinglong-signin-template",
+  "version": "1.0.0",
+  "description": "A reusable Qinglong-compatible website sign-in automation template.",
+  "main": "src/sub2api_100xlabs_checkin.js",
+  "scripts": {
+    "start": "node src/sub2api_100xlabs_checkin.js",
+    "debug:status": "node src/sub2api_100xlabs_checkin.js",
+    "start:generic": "node src/signin.js"
+  },
+  "keywords": [
+    "qinglong",
+    "signin",
+    "automation"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.8.4",
+    "dotenv": "^16.4.5"
+  }
+}
