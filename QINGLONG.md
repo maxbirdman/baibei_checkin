@@ -29,7 +29,7 @@ npm install --cache .npm-cache
 SUB2API_TASK_NAME=100XLabs Check-In
 SUB2API_BASE_URL=https://sub.100xlabs.space
 SUB2API_MODE=checkin
-SUB2API_SYNC_QINGLONG_ENVS=true
+SUB2API_SYNC_QINGLONG_ENVS=false
 SUB2API_AUTH_TOKEN=你的_auth_token
 SUB2API_REFRESH_TOKEN=你的_refresh_token
 SUB2API_TURNSTILE_TOKEN=
@@ -41,13 +41,11 @@ SUB2API_TIMEOUT_MS=15000
 说明：
 
 - `SUB2API_MODE=checkin` 表示真正执行签到
-- `SUB2API_SYNC_QINGLONG_ENVS=true` 表示 refresh 成功后尝试自动回写青龙环境变量
+- `SUB2API_SYNC_QINGLONG_ENVS=false` 默认关闭自动回写，避免误操作环境变量
 - `SUB2API_TURNSTILE_TOKEN` 先留空；只有状态返回要求 Turnstile 时才需要处理
 - `SUB2API_REFRESH_TOKEN` 建议一起配上，这样 access token 过期后可以自动刷新
 
-如果脚本运行在青龙任务里，优先会尝试使用青龙内置 `QLAPI` 回写变量。
-
-如果你想在非青龙环境里也允许脚本更新青龙环境变量，可以额外配置：
+如果你明确需要自动回写青龙环境变量，只建议走 OpenAPI，并额外配置：
 
 ```env
 QL_BASE_URL=http://127.0.0.1:5700
@@ -55,6 +53,14 @@ QL_CLIENT_ID=你的_client_id
 QL_CLIENT_SECRET=你的_client_secret
 QL_TIMEOUT_MS=15000
 ```
+
+然后把：
+
+```env
+SUB2API_SYNC_QINGLONG_ENVS=true
+```
+
+再打开。
 
 ## 任务命令
 

@@ -5,7 +5,7 @@ const axios = require("axios");
 const BASE_URL = (process.env.SUB2API_BASE_URL || "https://sub.100xlabs.space").replace(/\/+$/, "");
 const TIMEZONE = process.env.SUB2API_TIMEZONE || "Asia/Shanghai";
 const MODE = (process.env.SUB2API_MODE || "checkin").toLowerCase();
-const SYNC_QINGLONG_ENVS = (process.env.SUB2API_SYNC_QINGLONG_ENVS || "true").toLowerCase();
+const SYNC_QINGLONG_ENVS = (process.env.SUB2API_SYNC_QINGLONG_ENVS || "false").toLowerCase();
 
 function isEnabled(value, fallback = false) {
   if (value === undefined || value === null || value === "") {
@@ -25,15 +25,6 @@ function normalizeEnvList(payload) {
   }
 
   return [];
-}
-
-function getBuiltinQlApi() {
-  const api = globalThis.QLAPI;
-  if (!api || typeof api.getEnvs !== "function" || typeof api.updateEnv !== "function") {
-    return null;
-  }
-
-  return api;
 }
 
 function createClient(authToken) {
@@ -121,53 +112,6 @@ function getErrorMessage(error) {
   return error.message || String(error);
 }
 
-async function updateEnvWithBuiltinQlApi(name, value, logs) {
-  const qlApi = getBuiltinQlApi();
-  if (!qlApi) {
-    return false;
-  }
-
-  const envsResponse = await qlApi.getEnvs({
-    searchValue: name
-  });
-  const envs = normalizeEnvList(envsResponse);
-  const currentEnv = envs.find((item) => item && item.name === name);
-
-  if (!currentEnv) {
-    if (typeof qlApi.createEnv !== "function") {
-      throw new Error(`QLAPI createEnv is unavailable for ${name}`);
-    }
-
-    await qlApi.createEnv({
-      name,
-      value,
-      remarks: "auto synced by sub2api_100xlabs_checkin"
-    });
-    logs.push(`[qinglong] created env via built-in QLAPI: ${name}`);
-    return true;
-  }
-
-  const updatedEnv = {
-    ...currentEnv,
-    id: currentEnv.id,
-    _id: currentEnv._id,
-    name,
-    value,
-    remarks: currentEnv.remarks || "auto synced by sub2api_100xlabs_checkin"
-  };
-
-  try {
-    await qlApi.updateEnv({
-      env: updatedEnv
-    });
-  } catch (error) {
-    await qlApi.updateEnv(updatedEnv);
-  }
-
-  logs.push(`[qinglong] updated env via built-in QLAPI: ${name}`);
-  return true;
-}
-
 async function getQinglongOpenApiToken() {
   const baseUrl = (process.env.QL_BASE_URL || "").replace(/\/+$/, "");
   const clientId = process.env.QL_CLIENT_ID;
@@ -251,10 +195,6 @@ async function syncQinglongEnv(name, value, logs) {
     return false;
   }
 
-  if (await updateEnvWithBuiltinQlApi(name, value, logs)) {
-    return true;
-  }
-
   if (await updateEnvWithOpenApi(name, value, logs)) {
     return true;
   }
@@ -297,7 +237,7 @@ async function syncRefreshedTokens(refreshedMeta, logs) {
 
   if (syncedCount === 0) {
     logs.push(
-      "[qinglong] token refresh succeeded, but env auto-sync was skipped; configure built-in QLAPI or QL_BASE_URL/QL_CLIENT_ID/QL_CLIENT_SECRET if needed"
+      "[qinglong] token refresh succeeded, but env auto-sync was skipped; set SUB2API_SYNC_QINGLONG_ENVS=true and configure QL_BASE_URL/QL_CLIENT_ID/QL_CLIENT_SECRET to enable safe OpenAPI sync"
     );
   }
 }
