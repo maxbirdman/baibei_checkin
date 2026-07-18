@@ -5,6 +5,36 @@ const axios = require("axios");
 const BASE_URL = (process.env.SUB2API_BASE_URL || "https://sub.100xlabs.space").replace(/\/+$/, "");
 const TIMEZONE = process.env.SUB2API_TIMEZONE || "Asia/Shanghai";
 const MODE = (process.env.SUB2API_MODE || "checkin").toLowerCase();
+const SYNC_QINGLONG_ENVS = (process.env.SUB2API_SYNC_QINGLONG_ENVS || "true").toLowerCase();
+
+function isEnabled(value, fallback = false) {
+  if (value === undefined || value === null || value === "") {
+    return fallback;
+  }
+
+  return ["1", "true", "yes", "on"].includes(String(value).trim().toLowerCase());
+}
+
+function normalizeEnvList(payload) {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  if (payload && Array.isArray(payload.data)) {
+    return payload.data;
+  }
+
+  return [];
+}
+
+function getBuiltinQlApi() {
+  const api = globalThis.QLAPI;
+  if (!api || typeof api.getEnvs !== "function" || typeof api.updateEnv !== "function") {
+    return null;
+  }
+
+  return api;
+}
 
 function createClient(authToken) {
   const client = axios.create({
@@ -91,6 +121,187 @@ function getErrorMessage(error) {
   return error.message || String(error);
 }
 
+async function updateEnvWithBuiltinQlApi(name, value, logs) {
+  const qlApi = getBuiltinQlApi();
+  if (!qlApi) {
+    return false;
+  }
+
+  const envsResponse = await qlApi.getEnvs({
+    searchValue: name
+  });
+  const envs = normalizeEnvList(envsResponse);
+  const currentEnv = envs.find((item) => item && item.name === name);
+
+  if (!currentEnv) {
+    if (typeof qlApi.createEnv !== "function") {
+      throw new Error(`QLAPI createEnv is unavailable for ${name}`);
+    }
+
+    await qlApi.createEnv({
+      name,
+      value,
+      remarks: "auto synced by sub2api_100xlabs_checkin"
+    });
+    logs.push(`[qinglong] created env via built-in QLAPI: ${name}`);
+    return true;
+  }
+
+  const updatedEnv = {
+    ...currentEnv,
+    id: currentEnv.id,
+    _id: currentEnv._id,
+    name,
+    value,
+    remarks: currentEnv.remarks || "auto synced by sub2api_100xlabs_checkin"
+  };
+
+  try {
+    await qlApi.updateEnv({
+      env: updatedEnv
+    });
+  } catch (error) {
+    await qlApi.updateEnv(updatedEnv);
+  }
+
+  logs.push(`[qinglong] updated env via built-in QLAPI: ${name}`);
+  return true;
+}
+
+async function getQinglongOpenApiToken() {
+  const baseUrl = (process.env.QL_BASE_URL || "").replace(/\/+$/, "");
+  const clientId = process.env.QL_CLIENT_ID;
+  const clientSecret = process.env.QL_CLIENT_SECRET;
+
+  if (!baseUrl || !clientId || !clientSecret) {
+    return null;
+  }
+
+  const response = await axios.get(`${baseUrl}/open/auth/token`, {
+    params: {
+      client_id: clientId,
+      client_secret: clientSecret
+    },
+    timeout: Number(process.env.QL_TIMEOUT_MS || 15000)
+  });
+
+  const payload = response.data && typeof response.data === "object" && "data" in response.data
+    ? response.data.data
+    : response.data;
+
+  if (!payload || !payload.token) {
+    throw new Error("qinglong openapi token request succeeded but returned no token");
+  }
+
+  return {
+    baseUrl,
+    token: payload.token
+  };
+}
+
+async function updateEnvWithOpenApi(name, value, logs) {
+  const auth = await getQinglongOpenApiToken();
+  if (!auth) {
+    return false;
+  }
+
+  const client = axios.create({
+    baseURL: `${auth.baseUrl}/open`,
+    timeout: Number(process.env.QL_TIMEOUT_MS || 15000),
+    headers: {
+      Authorization: `Bearer ${auth.token}`,
+      "Content-Type": "application/json"
+    }
+  });
+
+  const listResponse = await client.get("/envs", {
+    params: {
+      searchValue: name
+    }
+  });
+  const envs = normalizeEnvList(listResponse.data);
+  const currentEnv = envs.find((item) => item && item.name === name);
+
+  if (!currentEnv) {
+    await client.post("/envs", [
+      {
+        name,
+        value,
+        remarks: "auto synced by sub2api_100xlabs_checkin"
+      }
+    ]);
+    logs.push(`[qinglong] created env via OpenAPI: ${name}`);
+    return true;
+  }
+
+  await client.put("/envs", {
+    id: currentEnv.id,
+    _id: currentEnv._id,
+    name,
+    value,
+    remarks: currentEnv.remarks || "auto synced by sub2api_100xlabs_checkin",
+    status: currentEnv.status
+  });
+  logs.push(`[qinglong] updated env via OpenAPI: ${name}`);
+  return true;
+}
+
+async function syncQinglongEnv(name, value, logs) {
+  if (!value) {
+    return false;
+  }
+
+  if (await updateEnvWithBuiltinQlApi(name, value, logs)) {
+    return true;
+  }
+
+  if (await updateEnvWithOpenApi(name, value, logs)) {
+    return true;
+  }
+
+  return false;
+}
+
+async function syncRefreshedTokens(refreshedMeta, logs) {
+  if (!refreshedMeta || !isEnabled(SYNC_QINGLONG_ENVS, true)) {
+    return;
+  }
+
+  const updates = [];
+  if (refreshedMeta.accessToken && refreshedMeta.accessToken !== process.env.SUB2API_AUTH_TOKEN) {
+    updates.push({
+      name: "SUB2API_AUTH_TOKEN",
+      value: refreshedMeta.accessToken
+    });
+  }
+
+  if (refreshedMeta.refreshToken && refreshedMeta.refreshToken !== process.env.SUB2API_REFRESH_TOKEN) {
+    updates.push({
+      name: "SUB2API_REFRESH_TOKEN",
+      value: refreshedMeta.refreshToken
+    });
+  }
+
+  if (updates.length === 0) {
+    logs.push("[qinglong] token refresh succeeded, but no env values changed");
+    return;
+  }
+
+  let syncedCount = 0;
+  for (const item of updates) {
+    if (await syncQinglongEnv(item.name, item.value, logs)) {
+      process.env[item.name] = item.value;
+      syncedCount += 1;
+    }
+  }
+
+  if (syncedCount === 0) {
+    logs.push(
+      "[qinglong] token refresh succeeded, but env auto-sync was skipped; configure built-in QLAPI or QL_BASE_URL/QL_CLIENT_ID/QL_CLIENT_SECRET if needed"
+    );
+  }
+}
+
 async function runWithRefresh(work) {
   let authToken = process.env.SUB2API_AUTH_TOKEN;
   const refreshToken = process.env.SUB2API_REFRESH_TOKEN;
@@ -134,6 +345,7 @@ async function main() {
     if (refreshMeta) {
       refreshedMeta = refreshMeta;
       logs.push(`[${taskName}] access token refreshed`);
+      await syncRefreshedTokens(refreshMeta, logs);
     }
 
     const status = await getStatus(client);

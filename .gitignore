@@ -1,3 +1,5 @@
 node_modules/
 .env
 .npm-cache/
+env.json
+qinglong_env_import.json
