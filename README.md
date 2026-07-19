@@ -1,5 +1,25 @@
 # 青龙面板网站签到脚手架
 
+## 当前已支持站点
+
+- `https://sub.100xlabs.space/`
+- `https://api.saviour.cc.cd/`
+
+## 当前脚本
+
+- `src/sub2api_100xlabs_checkin.js`：100XLabs，多账号支持
+- `src/zeroapi_saviour_checkin.js`：Saviour ZeroAPI，多账号支持
+- `src/run_all_checkins.js`：顺序执行两个站点
+
+## Saviour ZeroAPI 签到模式说明
+
+虽然页面是转盘抽奖样式，前端实际调用的是：
+
+- `GET /api/v1/user/checkin/status`
+- `POST /api/v1/user/checkin`
+
+也就是说，奖品结果由服务端直接返回，前端转盘只是展示动画，因此可以使用纯 HTTP 自动化完成签到。
+
 ## 已适配站点
 
 当前已经补了一份 `https://sub.100xlabs.space/` 的专用脚本：

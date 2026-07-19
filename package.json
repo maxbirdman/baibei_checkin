@@ -2,10 +2,12 @@
   "name": "qinglong-signin-template",
   "version": "1.0.0",
   "description": "A reusable Qinglong-compatible website sign-in automation template.",
-  "main": "src/sub2api_100xlabs_checkin.js",
+  "main": "src/run_all_checkins.js",
   "scripts": {
-    "start": "node src/sub2api_100xlabs_checkin.js",
+    "start": "node src/run_all_checkins.js",
     "debug:status": "node src/sub2api_100xlabs_checkin.js",
+    "debug:zeroapi": "node src/zeroapi_saviour_checkin.js",
+    "debug:all": "node src/run_all_checkins.js",
     "start:generic": "node src/signin.js"
   },
   "keywords": [

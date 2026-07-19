@@ -1,0 +1,47 @@
+[
+  {
+    "name": "SUB2API_TASK_NAME",
+    "value": "100XLabs Check-In",
+    "remarks": "100XLabs task name"
+  },
+  {
+    "name": "SUB2API_BASE_URL",
+    "value": "https://sub.100xlabs.space",
+    "remarks": "site url"
+  },
+  {
+    "name": "SUB2API_MODE",
+    "value": "status",
+    "remarks": "status for test, switch to checkin after verification"
+  },
+  {
+    "name": "SUB2API_SYNC_QINGLONG_ENVS",
+    "value": "false",
+    "remarks": "disabled by default for safety"
+  },
+  {
+    "name": "SUB2API_TIMEZONE",
+    "value": "Asia/Shanghai",
+    "remarks": "timezone"
+  },
+  {
+    "name": "SUB2API_LANG",
+    "value": "zh-CN",
+    "remarks": "language"
+  },
+  {
+    "name": "SUB2API_TIMEOUT_MS",
+    "value": "15000",
+    "remarks": "request timeout ms"
+  },
+  {
+    "name": "SUB2API_UA",
+    "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
+    "remarks": "request user-agent"
+  },
+  {
+    "name": "SUB2API_ACCOUNTS_JSON",
+    "value": "[\n  {\n    \"name\": \"account1\",\n    \"auth_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoyMjcyNSwiZW1haWwiOiIyMjg1NzQ3NzgyQHFxLmNvbSIsInJvbGUiOiJ1c2VyIiwidG9rZW5fdmVyc2lvbiI6MTE1MzEyNTQ5NDQwNTI2MDc2NCwiZXhwIjoxNzg0NDI1MTc2LCJuYmYiOjE3ODQzMzg3NzYsImlhdCI6MTc4NDMzODc3Nn0.WFwFAzAR5du78dHaTJhep_G5-a0_YJTn8aS3dTaOa84\",\n    \"refresh_token\": \"rt_34fad0fd854ceec1627a8fa423a5019af8df141520773f789350c59305aadd79\"\n  },\n  {\n    \"name\": \"account2\",\n    \"auth_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoyMjcyNywiZW1haWwiOiIxMDI0ODcwMDQ0QHFxLmNvbSIsInJvbGUiOiJ1c2VyIiwidG9rZW5fdmVyc2lvbiI6NzA1NTg3MDQzMzA4MzU4MDQ1MiwiZXhwIjoxNzg0NDUyNDcyLCJuYmYiOjE3ODQzNjYwNzIsImlhdCI6MTc4NDM2NjA3Mn0.yHUFzhxpLSoW5Oq8QsgztM8VJTmwO8yVbJa4EGUoPmY\",\n    \"refresh_token\": \"rt_df15b5c5d133339fd0d9c5da8b87c312b31d9dabbf1142e911c895c00ef2d5cc\"\n  }\n]",
+    "remarks": "multi-account config json, edit this value only"
+  }
+]
